@@ -1,5 +1,5 @@
 require "./base"
-require "./render"
+require "../render"
 
 module GridUtil
   # A filled outline to draw with `Gfx#shape`, sharp at any size.

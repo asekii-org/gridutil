@@ -1,4 +1,4 @@
-require "../gfx"
+require "../core/gfx"
 require "./typesetter"
 
 module GridUtil

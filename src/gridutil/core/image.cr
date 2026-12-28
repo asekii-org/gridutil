@@ -1,5 +1,5 @@
 require "./base"
-require "./render"
+require "../render"
 
 module GridUtil
   # How an image fits into the block it is shown in.

@@ -3,7 +3,7 @@ require "./outlines/outline"
 require "./outlines/cpal"
 require "./outlines/variations"
 require "./outlines/colr"
-require "../base"
+require "../core/base"
 
 module GridUtil::Render::Glyphs
   # :nodoc:

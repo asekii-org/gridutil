@@ -1,5 +1,5 @@
 require "unicodeutil"
-require "./gfx"
+require "./core/gfx"
 require "./surface/sketch"
 
 module GridUtil

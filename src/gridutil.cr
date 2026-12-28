@@ -1,5 +1,5 @@
 require "./gridutil/surface"
-require "./gridutil/buffers"
+require "./gridutil/core/buffers"
 
 # An embeddable surface drawn on the GPU: a grid of styled text, shapes, text
 # and images at any pixel, and custom shaders.

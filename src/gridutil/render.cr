@@ -697,7 +697,7 @@
 # `Glyphs::Reader`, `Glyphs::Variations`, `COLR::Parser`.
 
 require "log"
-require "./base"
+require "./core/base"
 require "./render/gfx"
 
 module GridUtil
