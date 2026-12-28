@@ -1,5 +1,5 @@
 require "./base"
-require "./render"
+require "../render"
 
 module GridUtil
   # Raised when fonts, OpenGL or buffers cannot be set up.

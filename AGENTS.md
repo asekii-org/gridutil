@@ -28,21 +28,21 @@ Linux only. tesserula draws its terminals with `gridutil/render`.
 
 ### Layout
 
-| Path                            | Holds                                             |
-|---------------------------------|---------------------------------------------------|
-| `src/gridutil/surface.cr`       | `Surface`: cells, layers, shaders, `draw`         |
-| `src/gridutil/surface/`         | what `gfx` recorded, lines of text at any size    |
-| `src/gridutil/gfx.cr`           | `Gfx`, the recorder, and `Layer`                  |
-| `src/gridutil/buffers.cr`       | `Buffers`, over `BufferPool` in `buffer_pool.cr`  |
-| `src/gridutil/render/`          | glyphs, sprites, atlases, scenes, passes, shaders |
-| `src/gridutil/render/pipeline/` | custom shaders; `embed.cr` runs at compile time   |
+| Path                            | Holds                                                                                         |
+|---------------------------------|-----------------------------------------------------------------------------------------------|
+| `src/gridutil/surface.cr`       | `Surface`: cells, layers, shaders, `draw`                                                     |
+| `src/gridutil/surface/`         | what `gfx` recorded, lines of text at any size                                                |
+| `src/gridutil/core/`            | `Gfx`, `Shape`, `Buffers`, `BufferPool`, `Font`, `Style`, `Theme`, `Image` and the base types |
+| `src/gridutil/render/`          | glyphs, sprites, atlases, scenes, passes, shaders                                             |
+| `src/gridutil/render/pipeline/` | custom shaders; `embed.cr` runs at compile time                                               |
 
-`render/` must not require anything above it.
+`render/` must not require anything above it but `core/base.cr`.
 
 ### Rules
 
-- tesserula uses `render/`, `font.cr`, `style.cr`, `image.cr` and
+- tesserula uses `render/` and, of `core/`, `font.cr`, `style.cr`, `image.cr` and
   `buffer_pool.cr`, `:nodoc:` parts included. Run its specs after changing them.
+- Only `gridutil` and `gridutil/render` are paths for others to require.
 - Who changes a row of a `Scene` calls `Scene#touch`: the GPU gets only touched
   rows.
 - `src/gridutil/render.cr` holds a reference of the renderer's API. Keep it in

@@ -1,5 +1,5 @@
 require "./base"
-require "./render"
+require "../render"
 
 module GridUtil
   # Shapes of a text cursor.

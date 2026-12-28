@@ -1,5 +1,5 @@
 require "./buffer_pool"
-require "./surface"
+require "../surface"
 
 module GridUtil
   # Draws a surface into dma-bufs with an OpenGL context of its own, for hosts
