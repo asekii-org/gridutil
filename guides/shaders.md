@@ -1,3 +1,9 @@
+---
+title: Shaders
+description: Run custom Slang shaders over the picture, compiled with the program or loaded while it runs.
+tags: [shaders, slang, animation]
+---
+
 # Shaders
 
 Custom shaders run over the finished picture. They are written in

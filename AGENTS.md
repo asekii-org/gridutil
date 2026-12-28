@@ -48,6 +48,7 @@ Linux only. tesserula draws its terminals with `gridutil/render`.
 - `src/gridutil/render.cr` holds a reference of the renderer's API. Keep it in
   step with the doc comments.
 - When behavior changes, update the README and the matching guide.
+- Every guide starts with front matter: `title`, `description` and `tags`.
 
 ### Checks
 
