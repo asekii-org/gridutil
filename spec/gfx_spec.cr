@@ -36,6 +36,35 @@ describe GridUtil::Gfx do
     end
   end
 
+  # The largest difference from the background, of what the block draws.
+  strongest = ->(draw : Proc(GridUtil::Gfx, Nil)) do
+    most = 0
+    canvas do |c|
+      c.surface.theme = GridUtil::Theme.new(background: "#000000")
+      c.surface.gfx { |g| draw.call(g) }
+      c.draw(0)
+      c.pixels.each_with_index { |v, i| most = Math.max(most, v.to_i) unless i % 4 == 3 }
+    end
+    most
+  end
+
+  square = GridUtil::Shape.svg("M0 0H20V20H0z")
+  {
+    "rectangles" => ->(g : GridUtil::Gfx, o : Float64) { g.rect(10, 10, 40, 40, "white", opacity: o) },
+    "borders"    => ->(g : GridUtil::Gfx, o : Float64) { g.rect(10, 10, 40, 40, border: "white", border_width: 6, opacity: o) },
+    "shapes"     => ->(g : GridUtil::Gfx, o : Float64) { g.shape(square, 10, 10, scale: 2, fill: "white", opacity: o) },
+    "text"       => ->(g : GridUtil::Gfx, o : Float64) { g.text(10, 10, "█", size: 40, fill: "white", opacity: o) },
+    "emoji"      => ->(g : GridUtil::Gfx, o : Float64) { g.text(10, 10, "🎉", size: 40, opacity: o) },
+  }.each do |name, draw|
+    it "applies opacity to #{name}" do
+      whole = strongest.call(->(g : GridUtil::Gfx) { draw.call(g, 1.0) })
+      half = strongest.call(->(g : GridUtil::Gfx) { draw.call(g, 0.5) })
+      whole.should be > 150
+      half.should be_close(whole / 2, 3)
+      strongest.call(->(g : GridUtil::Gfx) { draw.call(g, 0.0) }).should eq 0
+    end
+  end
+
   it "draws nothing for a recording like the last" do
     canvas do |c|
       s = c.surface

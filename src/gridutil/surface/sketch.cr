@@ -185,7 +185,8 @@ module GridUtil
         origin[0] = px
         origin[1] = py
         i.origin = origin
-        i.col = color(c.rgba).tap { |rgba| 3.times { |n| rgba.to_unsafe[n] *= rgba[3] } }
+        r, g, b, a = color(c.rgba)
+        i.col = StaticArray[r * a, g * a, b * a, a]
         add(Kind::Glyphs, @glyphs, i)
       end
       lean = ol.slant.abs * Math.max(ol.y0.abs, ol.y1.abs)
@@ -209,7 +210,7 @@ module GridUtil
         y = py.round.to_i - ag.top
       end
       add(Kind::Bitmaps, @bitmaps, Render::Quad.new(x.to_i16!, y.to_i16!, ag.x, ag.y, ag.w, ag.h, c.rgba,
-        ag.color ? Render::Quad::COLOR : 0_u32))
+        Render::Quad::FADED | (ag.color ? Render::Quad::COLOR : 0_u32)))
       Render::Rect.new(x, y, ag.w.to_i, ag.h.to_i)
     end
 

@@ -6,6 +6,8 @@ module GridUtil::Render
   struct Quad
     # In `flags`: the color atlas, not coverage in the foreground.
     COLOR = 1_u32
+    # In `flags`: drawn with the opacity of the foreground.
+    FADED = 2_u32
 
     # Uploaded as is: declared in the order of `shaders/text.slang`'s
     # attributes (pos, rect, fg, flags), before any getter, since the first

@@ -70,6 +70,8 @@
 #       ah : UInt16, fg : UInt32, flags : UInt32)
 #     COLOR = 1_u32            in flags: the color atlas, not coverage in
 #                              the foreground
+#     FADED = 2_u32            in flags: drawn with the opacity of the
+#                              foreground
 #     fg : UInt32, #left, #right, #top, #bottom : Int32
 #     #moved(dx : Int32, dy : Int32) : Quad
 #   record Fill(x, y, w, h : Int32, rgba : UInt32): an opaque rectangle
