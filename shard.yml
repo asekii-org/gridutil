@@ -1,0 +1,31 @@
+name: gridutil
+version: 0.1.0
+
+authors:
+  - shpeckman
+
+description: |
+  An embeddable surface drawn on the GPU: a grid of styled text, shapes,
+  paths, text and images at any pixel, and custom shaders, in the OpenGL
+  framebuffer of any program or in dma-bufs.
+
+crystal: ">= 1.22.3"
+
+license: MIT
+
+dependencies:
+  gfxutil:
+    github: asekii-org/gfxutil
+    version: "~> 0.2.2"
+  unicodeutil:
+    github: asekii-org/unicodeutil
+    version: "~> 0.2.0"
+  vtutil:
+    github: asekii-org/vtutil
+    version: "~> 0.2.0"
+
+libraries:
+  freetype2: ">= 26.0"
+  harfbuzz: ">= 10.0"
+  fontconfig: ">= 2.16"
+  egl: ">= 1.5"
