@@ -97,6 +97,9 @@
 #                              taller text
 #     changed? (property)      whether `rows`, `text`, `clipped` or `bg`
 #                              changed since `GPU` last took them
+#     touched : Array(Bool), #touch(y : Int32)
+#                              the rows that did, edge rows included;
+#                              `#touch` marks one
 #     extents : Array({Int32, Int32})
 #                              pixels each row's drawing reaches, from
 #                              the grid's top: its cells and glyphs
@@ -453,6 +456,12 @@
 #                              (dma-bufs read by a compositor), not
 #                              bottom-up as GL draws
 #     textures : Textures
+#     #draw_image(v : ImageView) : Nil
+#                              draws *v*, whatever its layer
+#     #draw_glyphs(batch : TextBatch, first : Int32, count : Int32) : Nil
+#                              draws *count* of *batch*'s glyphs from
+#                              *first* on, in pixels from the grid's top
+#                              left corner
 #     #resize(w : Int32, h : Int32) : Nil
 #                              a frame of *w* x *h* pixels; raises
 #                              `GL::Error` when GL cannot make it
@@ -475,6 +484,7 @@
 #       image : Pass(Shaders::Image), final : Pass(Shaders::Final),
 #       fill : Pass(Shaders::Fill), blur : Pass(Shaders::Blur),
 #       float : Pass(Shaders::Floating), yuv : Pass(Shaders::Yuv)
+#     box : GL::Program        rounded, bordered rectangles
 #     view : GL::UniformBuffer(Shaders::View)
 #                              the drawing area of the bound framebuffer,
 #                              for the passes of `GPU`
@@ -661,6 +671,12 @@
 #     .parse(source : String, dirs = default_dirs,
 #       name = "pipeline") : ShaderPipeline
 #                              the same for the text of a pipeline
+#     .embed(path)             a macro: the pipeline of the file *path*,
+#                              relative to the calling one, compiled
+#                              with the program
+#     .app : String, .app=     the directory name below the user's
+#                              configuration and cache directories,
+#                              "gridutil" unless set
 #     .default_dirs : Array(::Path)
 #                              where names are looked up
 #     #listens?(event : String) : Bool
