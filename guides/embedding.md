@@ -1,3 +1,9 @@
+---
+title: Embedding
+description: Draw a surface into an OpenGL framebuffer or into dma-bufs, and know when to draw.
+tags: [opengl, dma-buf, damage, threads]
+---
+
 # Embedding
 
 |           | Draws into                           | For                              |

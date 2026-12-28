@@ -1,3 +1,9 @@
+---
+title: Drawing
+description: Write styled cells, scroll them, and draw shapes, text and images at any pixel.
+tags: [cells, gfx, fonts, images, performance]
+---
+
 # Drawing
 
 A surface keeps what you write. `draw` shows it and touches only what changed,
