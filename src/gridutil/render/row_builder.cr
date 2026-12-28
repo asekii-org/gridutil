@@ -4,7 +4,6 @@ require "./glyphs/glyph_cache"
 require "./scene"
 
 module GridUtil::Render
-  # :nodoc:
   # A cell as drawn, colors resolved: *rune* its first code point,
   # *cluster* its whole grapheme cluster when it has more, *attr* its flags
   # (`Attr::Wide`, `Attr::Wdummy` for the second column of a wide cell,
@@ -95,7 +94,7 @@ module GridUtil::Render
       @scene.text[y].clear
       @scene.clipped[y].clear
       @scene.clip_x[y].clear
-      @scene.changed = true
+      @scene.touch(y)
       @reach_top = Int32::MAX
       @reach_bot = Int32::MIN
       @lay = Layout.new(0, @scene.cw, y * @scene.ch, @scene.ch, @fonts.metrics.ascent, 1.0, 1.0)
@@ -124,7 +123,8 @@ module GridUtil::Render
       StaticArray[(c & 0xff) / 255_f32, ((c >> 8) & 0xff) / 255_f32, ((c >> 16) & 0xff) / 255_f32, 1_f32]
     end
 
-    private def emoji?(cp : UInt32) : Bool
+    # Whether *cp* shows as an emoji unless a variation selector says otherwise.
+    def self.emoji?(cp : UInt32) : Bool
       return true if 0x1F1E6 <= cp <= 0x1F1FF
       props = UnicodeUtil.properties(cp)
       props.extended_pictographic? && CELLS.cells(props) == 2
@@ -156,7 +156,7 @@ module GridUtil::Render
           x += 1
           next
         end
-        face = @fonts.face_for(g.rune, style, emoji?(g.rune))
+        face = @fonts.face_for(g.rune, style, RowBuilder.emoji?(g.rune))
         @cps.clear
         @clusters.clear
         start = x
@@ -168,7 +168,7 @@ module GridUtil::Render
           end
           if x != start
             break if @hidden[x] || c.blank? || c.cluster || vector(c) || drawn?(c) || Font::Style.of(c.attr.bold?, c.attr.italic?) != style ||
-                     @fonts.face_for(c.rune, style, emoji?(c.rune)) != face
+                     @fonts.face_for(c.rune, style, RowBuilder.emoji?(c.rune)) != face
           end
           @cps << c.rune
           @clusters << x
@@ -211,7 +211,7 @@ module GridUtil::Render
 
     private def emit_cluster(x : Int32, y : Int32, text : String, style : Font::Style) : Nil
       first = text[0].ord.to_u32
-      emoji = !text.includes?('\u{FE0E}') && (text.includes?('\u{FE0F}') || emoji?(first))
+      emoji = !text.includes?('\u{FE0E}') && (text.includes?('\u{FE0F}') || RowBuilder.emoji?(first))
       face_id = @fonts.face_for(first, style, emoji)
       @cps.clear
       @clusters.clear
@@ -455,7 +455,7 @@ module GridUtil::Render
     private def block_runs(text : String, style : Font::Style) : Array({Int32, Font::ShapedGlyph})
       runs = [] of {Int32, Font::ShapedGlyph}
       first = text[0].ord.to_u32
-      emoji = !text.includes?('\u{FE0E}') && (text.includes?('\u{FE0F}') || emoji?(first))
+      emoji = !text.includes?('\u{FE0E}') && (text.includes?('\u{FE0F}') || RowBuilder.emoji?(first))
       face_id = @fonts.face_for(first, style, emoji)
       @cps.clear
       @clusters.clear

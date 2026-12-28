@@ -10,6 +10,27 @@ module GridUtil
     Cover
     # Stretches the image over the whole block.
     Stretch
+
+    # :nodoc:
+    # The part of an image of *iw* x *ih* pixels shown in the block of *w* x *h*
+    # pixels at *x*, *y*, and the rectangle it is drawn to.
+    def place(iw : Int32, ih : Int32, x : Int32, y : Int32, w : Int32,
+              h : Int32) : { {Int32, Int32, Int32, Int32}, {Int32, Int32, Int32, Int32} }
+      case self
+      in .stretch?
+        { {0, 0, iw, ih}, {x, y, w, h} }
+      in .contain?
+        s = Math.min(w / iw, h / ih)
+        dw = Math.max((iw * s).round.to_i, 1)
+        dh = Math.max((ih * s).round.to_i, 1)
+        { {0, 0, iw, ih}, {x + (w - dw) // 2, y + (h - dh) // 2, dw, dh} }
+      in .cover?
+        s = Math.max(w / iw, h / ih)
+        sw = (w / s).round.to_i.clamp(1, iw)
+        sh = (h / s).round.to_i.clamp(1, ih)
+        { {(iw - sw) // 2, (ih - sh) // 2, sw, sh}, {x, y, w, h} }
+      end
+    end
   end
 
   # A picture of *width* x *height* pixels to show on a surface.

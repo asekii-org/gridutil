@@ -68,13 +68,8 @@ module GridUtil::Render
     # downloaded, or one on `PATH`. Raises `Error`.
     def self.load(name : String, dirs : Enumerable(::Path | String) = default_dirs) : ShaderPipeline
       dirs = dirs.map { |dir| ::Path.new(dir.to_s) }
-      unless name.ends_with?(".slang")
-        if path = find(name, dirs, ".pipeline")
-          return Parser.new(path.to_s, File.read(path), [path.parent] + dirs).parse
-        end
-      end
-      if find(name, dirs, ".slang")
-        return parse("startgroup\nshaders #{name}\nendgroup", dirs, name)
+      if found = source(name, dirs.to_a)
+        return Parser.new(*found).parse
       end
       raise Error.new("no shader pipeline #{name.inspect} in #{dirs.join(", ")}")
     rescue ex : File::Error
@@ -85,6 +80,36 @@ module GridUtil::Render
     # found in *dirs*. Errors call it *name*.
     def self.parse(source : String, dirs : Enumerable(::Path | String) = default_dirs, name : String = "pipeline") : ShaderPipeline
       Parser.new(name, source, dirs.map { |dir| ::Path.new(dir.to_s) }.to_a).parse
+    end
+
+    # Expands to a pipeline compiled while your program builds, which then runs
+    # without `slangc`.
+    #
+    # *path* names a `.pipeline` or `.slang` file, relative to the calling file.
+    #
+    # ```
+    # surface.shaders = [GridUtil::Render::ShaderPipeline.embed("shaders/vignette.slang")]
+    # ```
+    macro embed(path, dir = __DIR__)
+      {{ run("./embed", dir, path) }}
+    end
+
+    # :nodoc:
+    # The pipeline of *source* with its shaders compiled before, in the order
+    # the groups name them.
+    def self.compiled(name : String, source : String, shaders : Array(Shader)) : ShaderPipeline
+      Parser.new(name, source, [] of ::Path, shaders).parse
+    end
+
+    # :nodoc:
+    # The text of pipeline *name* and the directories its shaders are found in.
+    def self.source(name : String, dirs : Array(::Path)) : {String, String, Array(::Path)}?
+      unless name.ends_with?(".slang")
+        if path = find(name, dirs, ".pipeline")
+          return {path.to_s, File.read(path), [path.parent] + dirs}
+        end
+      end
+      {name, "startgroup\nshaders #{name}\nendgroup", dirs} if find(name, dirs, ".slang")
     end
 
     # :nodoc:
@@ -136,7 +161,9 @@ module GridUtil::Render
       @groups = [] of Draft
       @draft : Draft? = nil
 
-      def initialize(@name : String, @source : String, @dirs : Array(::Path))
+      # *compiled*: the shaders in the order the groups name them, nil to
+      # compile them from the files in *dirs*.
+      def initialize(@name : String, @source : String, @dirs : Array(::Path), @compiled : Array(Shader)? = nil)
       end
 
       def parse : ShaderPipeline
@@ -158,7 +185,7 @@ module GridUtil::Render
           fail "the last group must draw the whole picture"
         end
         groups = @groups.map { |draft| build(draft) }
-        if unused = @vars.find { |var| !@used.includes?(var.name) }
+        if @compiled.nil? && (unused = @vars.find { |var| !@used.includes?(var.name) })
           @line = unused.line
           fail "no shader has a constant #{unused.type} #{unused.name}"
         end
@@ -241,6 +268,9 @@ module GridUtil::Render
 
       private def build(draft : Draft) : Group
         @line = draft.line
+        if compiled = @compiled
+          return group(draft, compiled.shift(draft.names.size))
+        end
         # A variable of the group wins over one of the pipeline.
         vars = draft.vars + @vars.reject { |var| draft.vars.any? { |own| own.name == var.name } }
         shaders = draft.names.map do |name|
@@ -259,6 +289,10 @@ module GridUtil::Render
           @line = unused.line
           fail "no shader of the group has a constant #{unused.type} #{unused.name}"
         end
+        group(draft, shaders)
+      end
+
+      private def group(draft : Draft, shaders : Array(Shader)) : Group
         Group.new(shaders, draft.timing, draft.pos[0], draft.pos[1], draft.size[0], draft.size[1], draft.output)
       end
 

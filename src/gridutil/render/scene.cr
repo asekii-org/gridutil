@@ -84,6 +84,8 @@ module GridUtil::Render
     getter clip_x = [] of Array({Int32, Int32})
     # Whether `rows`, `text`, `clipped` or `bg` changed since `GPU` last took them.
     property? changed = true
+    # The rows among them that changed, edge rows included.
+    getter touched = [] of Bool
     # Pixels each row's drawing reaches, from the grid's top: its cells and
     # glyphs reaching out of them.
     getter extents = [] of {Int32, Int32}
@@ -123,6 +125,7 @@ module GridUtil::Render
       @clipped = Array.new(rows) { [] of Instance }
       @clip_x = Array.new(rows) { [] of {Int32, Int32} }
       @changed = true
+      @touched = Array.new(rows, true)
       @extents = Array.new(rows) { |y| cell_band(y) }
       @volatile = Array.new(rows, false)
       @bg = Slice(UInt32).new(cols * rows, 0_u32)
@@ -133,7 +136,7 @@ module GridUtil::Render
 
     def shifts=(shifts : Array(Shift)) : Array(Shift)
       unless shifts == @shifts
-        @changed = true
+        touch_all
         {@shifts, shifts}.each do |list|
           list.each { |s| @damage.band(@border[1] + s.top * @ch, @border[1] + (s.bottom + 1) * @ch) }
         end
@@ -165,8 +168,20 @@ module GridUtil::Render
       bg = Slice(UInt32).new(@cols * total, 0_u32)
       bg.copy_from(@bg.to_unsafe, @cols * Math.min(@nrows + @edges, total))
       @bg = bg
+      @touched = Array.new(total, true)
       @changed = true
       @edges = n
+    end
+
+    # Marks row *y*'s drawing as changed.
+    def touch(y : Int32) : Nil
+      @touched[y] = true
+      @changed = true
+    end
+
+    private def touch_all : Nil
+      @touched.fill(true)
+      @changed = true
     end
 
     def rebuild_all : Nil
@@ -223,7 +238,7 @@ module GridUtil::Render
       slide(@text, top, bot, n) { |row| Scene.move(row, 0, dy) }
       slide(@clipped, top, bot, n) { |row| Scene.move(row, 0, dy) }
       slide(@clip_x, top, bot, n) { }
-      @changed = true
+      (top..bot).each { |y| touch(y) }
       vol = @volatile
       ext = @extents
       moved = n > 0 ? (top..bot - k) : (top + k..bot)
@@ -317,9 +332,9 @@ module GridUtil::Render
         @text[y].concat(@move_text[i])
         @bg[y * @cols + left, w].copy_from(@move_bg[i * w, w])
         @extents[y] = @move_ext[i]
+        touch(y)
         damage_row(y)
       end
-      @changed = true
     end
 
     # Whether row *y*'s drawing moves with its text: nothing in it stays

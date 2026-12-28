@@ -10,6 +10,7 @@ require "../glyphs/outlines"
 class GridUtil::Render::Shared
   getter bg : Pass(Shaders::Bg)
   getter text : GL::Program
+  getter box : GL::Program
   getter image : Pass(Shaders::Image)
   getter final : Pass(Shaders::Final)
   getter fill : Pass(Shaders::Fill)
@@ -26,6 +27,7 @@ class GridUtil::Render::Shared
   def initialize
     @bg = Pass(Shaders::Bg).new(Shaders::FULLSCREEN_VS, Shaders::BG_FS)
     @text = GL::Program.new(vertex: Shaders::TEXT_VS, fragment: Shaders::TEXT_FS)
+    @box = GL::Program.new(vertex: Shaders::BOX_VS, fragment: Shaders::BOX_FS)
     @image = Pass(Shaders::Image).new(Shaders::IMAGE_VS, Shaders::IMAGE_FS)
     @final = Pass(Shaders::Final).new(Shaders::FULLSCREEN_VS, Shaders::FINAL_FS)
     @fill = Pass(Shaders::Fill).new(Shaders::FULLSCREEN_VS, Shaders::FILL_FS)
@@ -69,6 +71,7 @@ class GridUtil::Render::Shared
     @caches.clear
     @slug.close
     @text.delete
+    @box.delete
     @view.delete
     {@bg, @image, @final, @fill, @blur, @float, @yuv}.each(&.delete)
   end

@@ -20,6 +20,8 @@ module GridUtil::Render::Shaders
   TEXT_FS       = GL.slang("shaders/text.slang", "fragment_main")
   IMAGE_VS      = GL.slang("shaders/image.slang", "vertex_main")
   IMAGE_FS      = GL.slang("shaders/image.slang", "fragment_main")
+  BOX_VS        = GL.slang("shaders/box.slang", "vertex_main")
+  BOX_FS        = GL.slang("shaders/box.slang", "fragment_main")
   FINAL_FS      = GL.slang("shaders/final.slang", "fragment_main")
   FILL_FS       = GL.slang("shaders/fill.slang", "fragment_main")
   BLUR_FS       = GL.slang("shaders/blur.slang", "fragment_main")

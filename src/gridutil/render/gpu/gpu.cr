@@ -44,6 +44,35 @@ class GridUtil::Render::GPU
   @shifted_quads = [] of {Rect, Int32, Int32}
   @shifted_text = [] of {Rect, Int32, Int32}
   @mvp = StaticArray(Float32, 16).new(0_f32)
+  # Unused places after each row in `@upload` and `@text`: a row that grows
+  # within them is sent alone.
+  SLACK = 8
+  # What fills them: a quad without pixels, and a glyph far off the frame, since
+  # Slug's vertex shader divides by the size.
+  private NO_QUAD  = Quad.new(0_i16, 0_i16, 0_u16, 0_u16, 0_u16, 0_u16, 0_u32, 0_u32)
+  private NO_GLYPH = Instance.new(
+    rect: StaticArray[0_f32, 0_f32, 1_f32, 1_f32], xform: StaticArray[1_f32, 0_f32, 0_f32, 1_f32],
+    origin: StaticArray[-1e5_f32, -1e5_f32, 0_f32, 0_f32])
+  # Where each row starts in `@upload`, one more for the end.
+  @quad_rows = [] of Int32
+  # How many quads and glyphs each row holds.
+  @quad_used = [] of Int32
+  @text_used = [] of Int32
+  # Whether `@upload` and `@text` hold the grid's rows and nothing else, so rows
+  # can be replaced alone.
+  @by_rows = false
+  # Bytes of the cell backgrounds the GPU holds.
+  @bg_bytes = 0
+
+  # Draws besides the scene, between its passes.
+  property overlay : Overlay? = nil
+
+  # :nodoc:
+  # Drawing laid over the passes below *layer*, positions from the grid's top
+  # left corner. The scissor is set; blending is of premultiplied colors.
+  module Overlay
+    abstract def draw(gpu : GPU, layer : ImageLayer) : Nil
+  end
 
   def initialize(@shared : Shared)
     GL.gen_vertex_arrays(1, pointerof(@vao_empty))
@@ -52,20 +81,25 @@ class GridUtil::Render::GPU
     GL.gen_buffers(1, pointerof(@bg_buf))
     GL.bind_vertex_array(@vao_text)
     GL.bind_buffer(GL::ARRAY_BUFFER, @quad_buf)
+    GPU.quad_attributes
+    GL.bind_vertex_array(0)
+  end
+
+  # Points the bound vertex array at the `Quad`s of the bound buffer.
+  def self.quad_attributes : Nil
     attr_i(0, 2, GL::SHORT, offsetof(Quad, @x))
     attr_i(1, 4, GL::UNSIGNED_SHORT, offsetof(Quad, @ax))
     attr_f(2, offsetof(Quad, @fg))
     attr_i(3, 1, GL::UNSIGNED_INT, offsetof(Quad, @flags))
-    GL.bind_vertex_array(0)
   end
 
-  private def attr_i(index : Int32, size : Int32, type : UInt32, offset : Int32) : Nil
+  private def self.attr_i(index : Int32, size : Int32, type : UInt32, offset : Int32) : Nil
     GL.enable_vertex_attrib_array(index.to_u32)
     GL.vertex_attrib_i_pointer(index.to_u32, size, type, sizeof(Quad), Pointer(Void).new(offset.to_u64))
     GL.vertex_attrib_divisor(index.to_u32, 1)
   end
 
-  private def attr_f(index : Int32, offset : Int32) : Nil
+  private def self.attr_f(index : Int32, offset : Int32) : Nil
     GL.enable_vertex_attrib_array(index.to_u32)
     GL.vertex_attrib_pointer(index.to_u32, 4, GL::UNSIGNED_BYTE, true, sizeof(Quad), Pointer(Void).new(offset.to_u64))
     GL.vertex_attrib_divisor(index.to_u32, 1)
@@ -95,23 +129,31 @@ class GridUtil::Render::GPU
   end
 
   private def draw_images(views : Array(ImageView), layer : ImageLayer) : Nil
-    return if views.empty?
+    views.each { |v| draw_image(v) if v.layer == layer }
+  end
+
+  # Draws *v*, whatever its layer.
+  def draw_image(v : ImageView) : Nil
+    return unless v.clip_w > 0 && v.clip_h > 0 && v.dst_w > 0 && v.dst_h > 0
     pass = @shared.image
     pass.program.use
     GL.bind_vertex_array(@vao_empty)
     GL.active_texture(GL::TEXTURE0)
-    views.each do |v|
-      next unless v.layer == layer && v.clip_w > 0 && v.clip_h > 0 && v.dst_w > 0 && v.dst_h > 0
-      GL.bind_texture(GL::TEXTURE_2D, @textures.id(v))
-      u0 = (v.clip_x - v.dst_x) / v.dst_w
-      v0 = (v.clip_y - v.dst_y) / v.dst_h
-      u1 = (v.clip_x + v.clip_w - v.dst_x) / v.dst_w
-      v1 = (v.clip_y + v.clip_h - v.dst_y) / v.dst_h
-      pass.update(Shaders::Image.new(
-        StaticArray[v.clip_x.to_f32, v.clip_y.to_f32, v.clip_w.to_f32, v.clip_h.to_f32],
-        StaticArray[u0.to_f32, v0.to_f32, u1.to_f32, v1.to_f32]))
-      GL.draw_arrays(GL::TRIANGLE_STRIP, 0, 4)
-    end
+    GL.bind_texture(GL::TEXTURE_2D, @textures.id(v))
+    u0 = (v.clip_x - v.dst_x) / v.dst_w
+    v0 = (v.clip_y - v.dst_y) / v.dst_h
+    u1 = (v.clip_x + v.clip_w - v.dst_x) / v.dst_w
+    v1 = (v.clip_y + v.clip_h - v.dst_y) / v.dst_h
+    pass.update(Shaders::Image.new(
+      StaticArray[v.clip_x.to_f32, v.clip_y.to_f32, v.clip_w.to_f32, v.clip_h.to_f32],
+      StaticArray[u0.to_f32, v0.to_f32, u1.to_f32, v1.to_f32]))
+    GL.draw_arrays(GL::TRIANGLE_STRIP, 0, 4)
+  end
+
+  # Draws *count* of *batch*'s glyphs from *first* on, placed in pixels from the
+  # grid's top left corner.
+  def draw_glyphs(batch : TextBatch, first : Int32, count : Int32) : Nil
+    check { @shared.slug.draw_batch_range(batch, first, count, @mvp, @w.to_f32, @h.to_f32) }
   end
 
   # Sets the passes' drawing area to the bound framebuffer's.
@@ -133,10 +175,16 @@ class GridUtil::Render::GPU
     GL.enable(GL::SCISSOR_TEST)
     update_view(scene.border)
 
-    changed = scene.changed?
-    upload_text(scene)
+    check { @shared.slug.sync(Outlines.atlas) }
+    if scene.changed?
+      unless upload_rows(scene)
+        upload_text(scene)
+        upload_cells(scene)
+      end
+      scene.touched.fill(false)
+      scene.changed = false
+    end
     project(scene.border)
-    upload_cells(scene) if changed
     GL.bind_buffer_base(GL::SHADER_STORAGE_BUFFER, Shaders::CELLS_BINDING, @bg_buf)
 
     (direct ? screen : rects).each do |r|
@@ -167,22 +215,67 @@ class GridUtil::Render::GPU
     GL.viewport(@off[0], @off[1], @w, @h)
   end
 
+  # Hands only the rows that changed to the GPU; false when that takes more
+  # than sending everything, or a row outgrew its place.
+  private def upload_rows(scene : Scene) : Bool
+    n = scene.nrows
+    touched = scene.touched
+    return false unless @by_rows && scene.shifts.empty? && @quad_rows.size == n + 1 && @text_rows.size == n + 1 &&
+                        @bg_bytes == scene.bg.bytesize && touched.count(true) * 2 <= n && (batch = @text_batch)
+    n.times do |y|
+      next unless touched[y]
+      return false unless scene.clipped[y].empty? && scene.rows[y].size <= @quad_rows[y + 1] - @quad_rows[y] &&
+                          scene.text[y].size <= @text_rows[y + 1] - @text_rows[y]
+    end
+    n.times do |y|
+      next unless touched[y]
+      GL.bind_buffer(GL::SHADER_STORAGE_BUFFER, @bg_buf)
+      send(GL::SHADER_STORAGE_BUFFER, scene.bg, y * scene.cols, scene.cols)
+      GL.bind_buffer(GL::ARRAY_BUFFER, @quad_buf)
+      @quad_used[y] = replace(@upload, scene.rows[y], @quad_rows[y], @quad_used[y], NO_QUAD)
+      GL.bind_buffer(GL::ARRAY_BUFFER, batch.buffer)
+      @text_used[y] = replace(@text, scene.text[y], @text_rows[y], @text_used[y], NO_GLYPH)
+    end
+    true
+  end
+
+  # Puts *row* at *at* in *all* and in the bound buffer, over the *used* items
+  # there; returns how many it holds.
+  private def replace(all : Array(T), row : Array(T), at : Int32, used : Int32, blank : T) : Int32 forall T
+    count = Math.max(row.size, used)
+    count.times { |i| all[at + i] = row[i]? || blank }
+    send(GL::ARRAY_BUFFER, all, at, count)
+    row.size
+  end
+
+  private def send(target : UInt32, items : Array(T) | Slice(T), at : Int32, count : Int32) : Nil forall T
+    return if count == 0
+    GL.buffer_sub_data(target, at.to_i64 * sizeof(T), count.to_i64 * sizeof(T), (items.to_unsafe + at).as(Void*))
+  end
+
   # Hands the cell backgrounds and the sprite quads to the GPU.
   private def upload_cells(scene : Scene) : Nil
     bg = scene.bg
     GL.bind_buffer(GL::SHADER_STORAGE_BUFFER, @bg_buf)
     GL.buffer_data(GL::SHADER_STORAGE_BUFFER, Math.max(bg.bytesize, 4), bg.to_unsafe.as(Void*), GL::STREAM_DRAW)
+    @bg_bytes = bg.bytesize
     @upload.clear
+    @quad_rows.clear
+    @quad_used.clear
     @shifted_quads.clear
     shifts = scene.shifts
     scene.nrows.times do |y|
       row = scene.rows[y]
+      @quad_rows << @upload.size
+      @quad_used << row.size
       if shifts.empty?
         @upload.concat(row)
+        SLACK.times { @upload << NO_QUAD }
       else
         row.each { |q| @upload << q unless shifts.any? { |sh| moves?(sh, scene, q.left, y) } }
       end
     end
+    @quad_rows << @upload.size
     @plain = @upload.size
     shifts.each do |sh|
       at = @upload.size
@@ -197,21 +290,21 @@ class GridUtil::Render::GPU
     GL.buffer_data(GL::ARRAY_BUFFER, @upload.size * sizeof(Quad), @upload.to_unsafe.as(Void*), GL::STREAM_DRAW)
   end
 
-  # Hands Slug's glyphs and new atlas contents to the GPU.
+  # Hands Slug's glyphs to the GPU.
   private def upload_text(scene : Scene) : Nil
-    check { @shared.slug.sync(Outlines.atlas) }
-    return unless scene.changed?
-    scene.changed = false
     @text.clear
     @text_rows.clear
+    @text_used.clear
     @clipped.clear
     @shifted_text.clear
     shifts = scene.shifts
     scene.nrows.times do |y|
       @text_rows << @text.size
       row = scene.text[y]
+      @text_used << row.size
       if shifts.empty?
         @text.concat(row)
+        SLACK.times { @text << NO_GLYPH }
       else
         row.each { |t| @text << t unless shifts.any? { |sh| moves?(sh, scene, Scene.span(t)[0], y) } }
       end
@@ -256,6 +349,7 @@ class GridUtil::Render::GPU
       (sh.edge_top..sh.edge_bottom).each { |y| scene.text[y].each { |t| @text << Scene.moved(t, sh.ex, sh.ey) } }
       @shifted_text << {sh.rect(cw, ch, border), at, @text.size - at}
     end
+    @by_rows = shifts.empty? && @clipped.empty?
     if batch = @text_batch
       check { @shared.slug.update_batch(batch, @text) }
     else
@@ -341,6 +435,7 @@ class GridUtil::Render::GPU
     GL.clear(GL::COLOR_BUFFER_BIT)
 
     draw_images(views, ImageLayer::BelowBackground)
+    @overlay.try &.draw(self, ImageLayer::BelowBackground)
 
     @shared.bg.use(Shaders::Bg.new({scene.cw, scene.ch}, {scene.cols, scene.nrows}, pad_extend, scene.shifts))
     GL.bind_vertex_array(@vao_empty)
@@ -348,6 +443,7 @@ class GridUtil::Render::GPU
 
     draw_images(views, ImageLayer::BelowText)
     draw_images(views, ImageLayer::Placeholder)
+    @overlay.try &.draw(self, ImageLayer::BelowText)
 
     draw_text(scene)
 
@@ -370,6 +466,7 @@ class GridUtil::Render::GPU
     end
 
     draw_images(views, ImageLayer::AboveText)
+    @overlay.try &.draw(self, ImageLayer::AboveText)
     fills.each { |f| fill(f) }
   end
 
