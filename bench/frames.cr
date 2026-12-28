@@ -16,7 +16,7 @@ LINE = "some text to look at, on a row "
 CASES = {
   "nothing"       => ->(s : Surface, i : Int32) { },
   "one character" => ->(s : Surface, i : Int32) { s.text(i % 80, 1, ('a' + i % 26).to_s); nil },
-  "one line"      => ->(s : Surface, i : Int32) { s.scroll; s.text(0, s.rows - 1, "line #{i} of the output"); nil },
+  "scroll a line" => ->(s : Surface, i : Int32) { s.scroll; s.text(0, s.rows - 1, "line #{i} of the output"); nil },
   "whole screen"  => ->(s : Surface, i : Int32) do
     cell = s.cell
     s.rows.times do |y|

@@ -82,10 +82,10 @@ An `Image` that changes is a `Texture`: write into it and draw again.
 
 Milliseconds per frame, median, from `make bench` on one machine:
 
-| Grid    | One character | One line | Whole screen | 200 `gfx` boxes |
-|---------|---------------|----------|--------------|-----------------|
-| 80x24   | 0.05          | 0.07     | 0.21         | 0.11            |
-| 240x67  | 0.05          | 0.20     | 1.44         | 0.16            |
-| 480x135 | 0.06          | 0.39     | 5.91         | 0.32            |
+| Grid    | One character | Scroll a line | Whole screen | 200 `gfx` boxes |
+|---------|---------------|---------------|--------------|-----------------|
+| 80x24   | 0.05          | 0.07          | 0.21         | 0.11            |
+| 240x67  | 0.05          | 0.20          | 1.44         | 0.16            |
+| 480x135 | 0.06          | 0.39          | 5.91         | 0.32            |
 
 A frame without a change costs nothing.

@@ -48,6 +48,9 @@ Give each frame back with `recycle` once it is off the screen. A surface drawn b
 something changed, nil when nothing will until you write. Wait for your own
 events that long, then draw.
 
+While all buffers are out, `Buffers#draw` returns nil and `timeout` stays 0. Wait
+for the next `recycle` then, or the loop spins.
+
 ## Threads
 
 Use all surfaces of a process on one thread: they share one atlas of glyph
